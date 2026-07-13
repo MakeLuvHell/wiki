@@ -6,8 +6,9 @@
 
 1. 新电脑或系统重装时，从[新机初始化](./新机初始化.md)开始。
 2. 需要 WSL 环境时，参考现有的[WSL 环境搭建原件](./wsl.md)。
-3. 按需配置 [Git](./git.md)、[Docker](./docker.md) 与 [VS Code](./vscode.md)。
-4. 日常命令集中记录在[命令速查](./命令速查.md)，新问题按[踩坑记录](./踩坑记录.md)模板沉淀。
+3. 通过 [mise](./mise.md) 安装和管理语言运行时，再配置 [Git](./git.md)、[Docker](./docker.md) 与 [VS Code](./vscode.md)。
+4. 用 [Starship](./starship.md) 配置 WSL 终端提示符。
+5. 日常命令集中记录在[命令速查](./命令速查.md)，新问题按[踩坑记录](./踩坑记录.md)模板沉淀。
 
 ## 文档目录
 
@@ -15,9 +16,11 @@
 | --- | --- |
 | [新机初始化](./新机初始化.md) | 从系统准备到开发环境验收的完整清单 |
 | [WSL 环境搭建原件](./wsl.md) | Windows 与 WSL 2 的架构、迁移和集成配置 |
+| [mise 运行时管理](./mise.md) | 统一安装和切换 Node.js、Python 等开发工具版本 |
 | [Git](./git.md) | 身份配置、凭证、分支和常见恢复操作 |
-| [Docker](./docker.md) | Docker Desktop、WSL 集成和空间清理 |
+| [Docker](./docker.md) | Docker Desktop 异盘安装、WSL 集成和空间清理 |
 | [VS Code](./vscode.md) | 设置同步、Remote WSL 与扩展建议 |
+| [Starship 终端配置](./starship.md) | WSL Bash 的提示符美化与字体设置 |
 | [命令速查](./命令速查.md) | 高频且容易遗忘的排查与维护命令 |
 | [踩坑记录](./踩坑记录.md) | 以可复用格式记录问题和解决办法 |
 

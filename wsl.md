@@ -222,4 +222,6 @@ git config --global credential.helper "/mnt/c/Program\ Files/Git/mingw64/bin/git
 * 在 `Resources -> WSL Integration` 中勾选开启 Ubuntu 支持。
 
 
-
+参考：
+https://blog.csdn.net/m0_51290571/article/details/144635357 
+https://blog.csdn.net/qq_22255295/article/details/120884736
