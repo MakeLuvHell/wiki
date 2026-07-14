@@ -239,7 +239,7 @@ git commit -m "docs: add recovery and writing standards"
 
 - [ ] **Step 1: 检查当前元数据缺口**
 
-Run: `rg -L '最后文档复核' docker.md mise.md starship.md vscode.md`
+Run: `rg --files-without-match '最后文档复核' docker.md mise.md starship.md vscode.md`
 
 Expected: 输出四个文件名。
 
