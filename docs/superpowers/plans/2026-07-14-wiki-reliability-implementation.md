@@ -6,7 +6,7 @@
 
 **Architecture:** 保持根目录专题页和 README 导航，不引入站点生成器。内容按 Diataxis 分为教程、操作指南、参考、解释和故障排查；历史原稿进入只读 `archive/`，维护中的文档通过统一脚本和 GitHub Actions 检查。
 
-**Tech Stack:** Markdown、Mermaid、Bash、curl、markdownlint-cli2、markdown-link-check、GitHub Actions
+**Tech Stack:** Markdown、Mermaid、Bash、Node.js、markdown-it、curl、markdownlint-cli2、markdown-link-check、GitHub Actions
 
 ---
 
@@ -323,13 +323,16 @@ git commit -m "docs: rebuild wiki navigation and onboarding"
 - Create: `.gitattributes`
 - Create: `.markdownlint-cli2.yaml`
 - Create: `.markdown-link-check.json`
+- Create: `package.json`
+- Create: `package-lock.json`
 - Create: `scripts/check-docs.sh`
+- Create: `scripts/extract-external-links.mjs`
 - Create: `scripts/test-check-docs.sh`
 - Create: `.github/workflows/docs.yml`
 
 - [x] **Step 1: 运行无配置 Markdown 检查**
 
-Run: `npx --yes markdownlint-cli2@0.18.1 '**/*.md' '#archive/**'`
+Run: `./node_modules/.bin/markdownlint-cli2 '**/*.md' '#archive/**' '#node_modules/**'`
 
 Expected: FAIL，并列出仍需修正的标题、列表或代码块格式。
 
@@ -339,16 +342,16 @@ Expected: FAIL，并列出仍需修正的标题、列表或代码块格式。
 
 - [x] **Step 3: 创建统一检查脚本**
 
-`scripts/check-docs.sh` 使用 `set -euo pipefail`，先运行 Markdown lint，再用 `markdown-link-check` 检查活动文档的相对链接。由于该工具在报告死链时仍可能返回 0，脚本必须解析 `ERROR: <n> dead links` 摘要。外部 URL 从 Markdown 链接中提取、去重，并使用带超时和重试的 `curl` 检查。
+`scripts/check-docs.sh` 使用 `set -euo pipefail`，先运行 Markdown lint，再用 `markdown-link-check` 检查活动文档的相对链接。由于该工具在报告死链时仍可能返回 0，脚本必须解析 `ERROR: <n> dead links` 摘要。外部 URL 由 `markdown-it` 从 Markdown token 中提取、去重，并使用带超时和重试的 `curl` 检查。
 
 ```bash
-npx --yes markdownlint-cli2@0.18.1 '**/*.md' '#archive/**'
+./node_modules/.bin/markdownlint-cli2 '**/*.md' '#archive/**' '#node_modules/**'
 ./scripts/check-docs.sh
 ```
 
 - [x] **Step 4: 创建 GitHub Actions 工作流**
 
-工作流在 push、pull request 和手动触发时运行 Node.js 22，先运行死链回归测试，再运行 `scripts/check-docs.sh`。固定 `actions/checkout` 为 `11bd71901bbe5b1630ceea73d27597364c9af683`，固定 `actions/setup-node` 为 `49933ea5288caeca8642d1e84afbd3f7d6820020`。
+工作流在 push、pull request 和手动触发时运行 Node.js 22，通过 `npm ci` 安装锁定依赖，先运行死链回归测试，再运行 `scripts/check-docs.sh`。固定 `actions/checkout` 为 `11bd71901bbe5b1630ceea73d27597364c9af683`，固定 `actions/setup-node` 为 `49933ea5288caeca8642d1e84afbd3f7d6820020`。
 
 - [x] **Step 5: 修正所有活动文档格式并运行检查**
 
@@ -365,7 +368,7 @@ Expected: PASS，无匹配，表示活动文档没有 CRLF。
 - [x] **Step 7: 提交检查基础设施**
 
 ```bash
-git add .gitattributes .markdownlint-cli2.yaml .markdown-link-check.json scripts/check-docs.sh scripts/test-check-docs.sh .github/workflows/docs.yml
+git add .gitattributes .markdownlint-cli2.yaml .markdown-link-check.json package.json package-lock.json scripts/check-docs.sh scripts/extract-external-links.mjs scripts/test-check-docs.sh .github/workflows/docs.yml
 git add -u
 git commit -m "ci: validate wiki documentation"
 ```

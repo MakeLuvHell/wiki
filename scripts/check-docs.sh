@@ -5,15 +5,24 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-npx --yes markdownlint-cli2@0.18.1 '**/*.md' '#archive/**'
+if [[ ! -x ./node_modules/.bin/markdownlint-cli2 ]] ||
+  [[ ! -x ./node_modules/.bin/markdown-link-check ]]; then
+  printf 'documentation dependencies missing; run npm ci\n' >&2
+  exit 2
+fi
+
+./node_modules/.bin/markdownlint-cli2 \
+  '**/*.md' \
+  '#archive/**' \
+  '#node_modules/**'
 
 check_local_links() {
   local file="$1"
   local output=''
 
-  if output="$(npx --yes markdown-link-check@3.13.7 \
+  if output="$(./node_modules/.bin/markdown-link-check \
     -q -c .markdown-link-check.json "$file" 2>&1)" && \
-    ! grep -Eq 'ERROR: [1-9][0-9]* dead links' <<<"$output"; then
+    ! grep -Eq 'ERROR: [1-9][0-9]* dead links?' <<<"$output"; then
     return 0
   fi
 
@@ -69,9 +78,7 @@ for file in "${markdown_files[@]}"; do
 done
 
 mapfile -t external_urls < <(
-  rg -o --no-filename '\(https?://[^ )]+\)' "${markdown_files[@]}" |
-    sed -E 's/^\((.*)\)$/\1/' |
-    sort -u
+  node ./scripts/extract-external-links.mjs "${markdown_files[@]}"
 )
 
 for url in "${external_urls[@]}"; do

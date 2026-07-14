@@ -1,0 +1,14 @@
+{
+  "name": "personal-dev-environment-wiki",
+  "private": true,
+  "scripts": {
+    "docs:check": "bash scripts/check-docs.sh",
+    "docs:test": "bash scripts/test-check-docs.sh"
+  },
+  "devDependencies": {
+    "markdown-it": "14.3.0",
+    "markdown-link-check": "3.14.2",
+    "markdownlint-cli2": "0.23.0",
+    "prettier": "3.9.5"
+  }
+}
