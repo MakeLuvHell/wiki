@@ -10,9 +10,12 @@
 
 ---
 
+## Tasks
+
 ### Task 1: 固化资料基准与设计范围
 
 **Files:**
+
 - Modify: `docs/superpowers/specs/2026-07-14-wiki-maintenance-design.md`
 - Create: `参考资料.md`
 
@@ -51,6 +54,7 @@ git commit -m "docs: define wiki source baseline"
 ### Task 2: 归档旧稿并重写 WSL 指南
 
 **Files:**
+
 - Create: `archive/wsl-legacy.md`
 - Rewrite: `wsl.md`
 
@@ -110,6 +114,7 @@ git commit -m "docs: rebuild safe WSL guide"
 ### Task 3: 拆清 Git 的 SSH 与 HTTPS 认证
 
 **Files:**
+
 - Modify: `git.md`
 
 - [ ] **Step 1: 证明当前页面没有协议边界**
@@ -148,6 +153,7 @@ git commit -m "docs: separate Git authentication paths"
 ### Task 4: 补齐 Windows 宿主与网络指南
 
 **Files:**
+
 - Create: `windows.md`
 - Create: `网络与镜像.md`
 
@@ -185,6 +191,7 @@ git commit -m "docs: add Windows and network guides"
 ### Task 5: 建立备份恢复闭环和编写规范
 
 **Files:**
+
 - Create: `备份与恢复.md`
 - Create: `CONTRIBUTING.md`
 
@@ -232,6 +239,7 @@ git commit -m "docs: add recovery and writing standards"
 ### Task 6: 统一现有专题页
 
 **Files:**
+
 - Modify: `docker.md`
 - Modify: `mise.md`
 - Modify: `starship.md`
@@ -271,6 +279,7 @@ git commit -m "docs: standardize tool guides"
 ### Task 7: 重建导航、入门流程和故障入口
 
 **Files:**
+
 - Modify: `README.md`
 - Modify: `新机初始化.md`
 - Modify: `命令速查.md`
@@ -310,10 +319,12 @@ git commit -m "docs: rebuild wiki navigation and onboarding"
 ### Task 8: 增加本地检查和 CI
 
 **Files:**
+
 - Create: `.gitattributes`
 - Create: `.markdownlint-cli2.yaml`
 - Create: `.markdown-link-check.json`
 - Create: `scripts/check-docs.sh`
+- Create: `scripts/test-check-docs.sh`
 - Create: `.github/workflows/docs.yml`
 
 - [ ] **Step 1: 运行无配置 Markdown 检查**
@@ -324,24 +335,20 @@ Expected: FAIL，并列出仍需修正的标题、列表或代码块格式。
 
 - [ ] **Step 2: 添加格式和链接检查配置**
 
-`.gitattributes` 使用 `*.md text eol=lf` 和 `*.yml text eol=lf`。Markdown lint 关闭 `MD013` 行宽规则，保留其他默认规则。链接检查启用 429 重试和合理超时。
+`.gitattributes` 统一文本配置为 LF。Markdown lint 关闭 `MD013` 行宽规则，保留其他默认规则。链接检查使用 30 秒超时并启用 429 重试。
 
 - [ ] **Step 3: 创建统一检查脚本**
 
-`scripts/check-docs.sh` 使用 `set -euo pipefail`，固定运行：
+`scripts/check-docs.sh` 使用 `set -euo pipefail`，先运行 Markdown lint，再逐个检查活动文档链接。由于 `markdown-link-check` 在报告死链时仍可能返回 0，脚本必须解析 `ERROR: <n> dead links` 摘要，并对失败文件重试一次后返回非零状态。
 
 ```bash
 npx --yes markdownlint-cli2@0.18.1 '**/*.md' '#archive/**'
-find . -type f -name '*.md' \
-  -not -path './.git/*' \
-  -not -path './archive/*' \
-  -not -path './node_modules/*' \
-  -print0 | sort -z | xargs -0 -n1 npx --yes markdown-link-check@3.13.7 -q -c .markdown-link-check.json
+./scripts/check-docs.sh
 ```
 
 - [ ] **Step 4: 创建 GitHub Actions 工作流**
 
-工作流在 push、pull request 和手动触发时运行 Node.js 22 与 `scripts/check-docs.sh`。`actions/checkout` 和 `actions/setup-node` 使用通过 `git ls-remote` 获取并记录的不可变提交 SHA。
+工作流在 push、pull request 和手动触发时运行 Node.js 22，先运行死链回归测试，再运行 `scripts/check-docs.sh`。固定 `actions/checkout` 为 `11bd71901bbe5b1630ceea73d27597364c9af683`，固定 `actions/setup-node` 为 `49933ea5288caeca8642d1e84afbd3f7d6820020`。
 
 - [ ] **Step 5: 修正所有活动文档格式并运行检查**
 
@@ -358,7 +365,7 @@ Expected: PASS，无匹配，表示活动文档没有 CRLF。
 - [ ] **Step 7: 提交检查基础设施**
 
 ```bash
-git add .gitattributes .markdownlint-cli2.yaml .markdown-link-check.json scripts/check-docs.sh .github/workflows/docs.yml
+git add .gitattributes .markdownlint-cli2.yaml .markdown-link-check.json scripts/check-docs.sh scripts/test-check-docs.sh .github/workflows/docs.yml
 git add -u
 git commit -m "ci: validate wiki documentation"
 ```
@@ -366,6 +373,7 @@ git commit -m "ci: validate wiki documentation"
 ### Task 9: 完成目标级验收
 
 **Files:**
+
 - Verify: all maintained Markdown and workflow files
 
 - [ ] **Step 1: 运行统一检查**
