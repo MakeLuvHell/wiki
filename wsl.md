@@ -1,227 +1,343 @@
+# WSL 2 环境
 
-### 📊 总体系统架构 (System Architecture)
+> 页面类型：操作指南与解释
+>
+> 适用范围：Windows 11、当前 Microsoft Store 版 WSL、Ubuntu 发行版。
+>
+> 最后文档复核：2026-07-14。内容已对照 Microsoft Learn 审阅，不代表已在当前 Windows 设备执行。
 
-核心思想：**计算与显示分离，数据存储高速化。** 
-```mermaid
-graph TD
-subgraph WindowsHost [宿主机系统 Windows 11]
-VSCode[VS Code 用户界面]
-DockerDesk[Docker Desktop 控制端]
-WinGit[Git Credential Manager]
-end
+WSL 负责 Linux 开发环境，Windows 负责桌面应用和硬件管理。本文只维护 WSL 安装、文件存储、资源、网络和发行版迁移；Git、Docker、运行时和编辑器的详细配置由各自专题页维护。
 
-subgraph WSLCore [核心计算沙盒 WSL 2 Ubuntu]
-    Ubuntu[Linux 原生内核]
-    Env[Node.js / Python 运行时]
-    DockerEngine[Docker 守护进程]
-end
+官方资料：
 
-subgraph DevDrive [物理存储层 Dev Drive]
-    Z_Drive[(Z盘: ReFS 高速文件系统)]
-    Code[源代码 & node_modules]
-end
+- [Install WSL](https://learn.microsoft.com/windows/wsl/install)
+- [Working across Windows and Linux file systems](https://learn.microsoft.com/windows/wsl/filesystems)
+- [Advanced settings configuration in WSL](https://learn.microsoft.com/windows/wsl/wsl-config)
+- [Basic commands for WSL](https://learn.microsoft.com/windows/wsl/basic-commands)
 
-VSCode <==>|WSL 扩展无缝桥接| Ubuntu
-DockerDesk -.->|WSL Integration| DockerEngine
-Ubuntu ==>|极速 I/O 读写| Z_Drive
-Ubuntu -.->|跨系统借用凭证| WinGit
-Env --> Code
-Code --- Z_Drive
-
-style WindowsHost fill:#f3f4f6,stroke:#9ca3af
-style WSLCore fill:#ecfdf5,stroke:#10b981
-style DevDrive fill:#fff7ed,stroke:#f97316
-
-```
-
----
-
-### 一、 宿主机基础安装与初始化
-
-此阶段完成硬件检查与 Linux 内核的物理植入。
+## 职责边界
 
 ```mermaid
 flowchart LR
-    A[检查 Win 11 & CPU 虚拟化] --> B(PowerShell执行: wsl --install)
-    B --> C{重启系统}
-    C --> D[自动弹出 Ubuntu 终端]
-    D --> E[设置 UNIX Username & Password]
-    E --> F((基础安装完成))
-    
-    style A fill:#e1f5fe,stroke:#0288d1
-    style F fill:#e8f5e9,stroke:#388e3c
-
+    Windows[Windows 11] --> Terminal[Windows Terminal]
+    Windows --> VSCode[VS Code 界面]
+    Windows --> Docker[Docker Desktop]
+    Terminal --> WSL[WSL 2 Ubuntu]
+    VSCode --> WSL
+    Docker --> WSL
+    WSL --> Projects[~/projects]
+    WSL --> Runtime[mise 与语言运行时]
 ```
 
-1. **环境确认**：确保系统为 Windows 11，且已在任务管理器中开启 CPU 虚拟化功能。
-2. **执行安装**：以管理员身份打开 PowerShell，执行：
+- Windows 安装 Windows Terminal、VS Code、Docker Desktop 和 Git for Windows。
+- WSL 安装 Git、mise、语言运行时、项目依赖和命令行工具。
+- Linux 项目位于 `~/projects`，不要把高频构建目录放在 `/mnt/c` 或 `/mnt/z`。
+- WSL 虚拟磁盘可以物理存放在开发盘，但项目在 Linux 中仍通过 `~/projects` 访问。
+- 不要直接复制、挂载或编辑发行版的 `ext4.vhdx`；迁移使用 `wsl --export` 和 `wsl --import`。
+
+## 安装和初始验收
+
+在管理员 PowerShell 中执行：
+
 ```powershell
-wsl --install
-
+wsl --install -d Ubuntu
+wsl --update
+wsl --status
+wsl -l -v
 ```
 
+首次安装可能要求重启。启动 Ubuntu 后按提示创建 Linux 用户；该用户与 Windows 账号相互独立。
 
-3. **系统初始化**：安装完重启电脑，在黑框内按提示完成账号密码设置。
+在 Ubuntu 中安装基础工具：
 
----
+```bash
+sudo apt update
+sudo apt upgrade
+sudo apt install --yes build-essential ca-certificates curl git unzip
+mkdir -p ~/projects
 
-### 二、 存储架构优化 (Dev Drive 无损迁移)
-
-默认 C 盘 NTFS 格式会严重拖慢代码编译，需将其打包迁移至 ReFS 格式的高速盘。
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant C as 默认原路径 (C盘 NTFS)
-    participant Tar as 备份暂存区 (.tar)
-    participant Z as 高速隔离盘 (Z盘 ReFS)
-
-    C->>Tar: wsl --export (打包系统全量状态)
-    C->>C: wsl --unregister (注销并释放 C 盘空间)
-    Tar->>Z: wsl --import (解压并部署至高性能盘)
-    Note over Z: 关键动作: nano /etc/wsl.conf 修复默认用户
-
+whoami
+git --version
+uname -a
 ```
 
-1. **创建 Dev Drive**：在 Windows “设置 -> 系统 -> 存储 -> 高级存储设置 -> 磁盘和卷”中创建 Dev Drive (VHD)，建议 100GB+，格式化为 Z 盘。
-2. **执行指令**：在管理员 PowerShell 中依次执行：
+若 `wsl -l -v` 显示版本为 `1`，在 PowerShell 中转换前先备份发行版：
+
 ```powershell
-wsl --shutdown
-wsl --export Ubuntu Z:\ubuntu.tar
-wsl --unregister Ubuntu
-mkdir Z:\WSL\Ubuntu
-wsl --import Ubuntu Z:\WSL\Ubuntu Z:\ubuntu.tar --version 2
-
+wsl --set-version Ubuntu 2
 ```
 
+转换大型发行版可能耗时且存在失败风险，不能代替备份。
 
-3. **恢复默认用户**：
-输入 `wsl` 进入系统，执行 `nano /etc/wsl.conf`，写入并保存：
-```ini
-[user]
-default=你的用户名
+## 文件存储原则
 
+Microsoft 建议 Linux 命令行处理的项目存放在 WSL 文件系统中：
+
+```bash
+mkdir -p ~/projects
+cd ~/projects
+explorer.exe .
 ```
 
+`explorer.exe .` 可以从 Windows 文件资源管理器打开当前 Linux 目录。以下位置用途不同：
 
-返回 PowerShell 执行 `wsl --shutdown` 重启生效。
+| 位置 | 用途 | 建议 |
+| --- | --- | --- |
+| `~/projects` | Linux 工具构建和运行的源码 | 推荐 |
+| `/mnt/c`、`/mnt/z` | 偶尔访问 Windows 文件 | 不放 `node_modules`、虚拟环境或容器挂载热点 |
+| `Z:\WSL\...` | Windows 看到的发行版安装位置 | 只由 WSL 管理，不手动修改 |
 
----
+把发行版虚拟磁盘迁到 Dev Drive 可以释放系统盘空间，但不会把 `/mnt/z` 变成 Linux 原生文件系统。源码仍应放在发行版内部。
 
-### 三、 资源限流与网络穿透 (.wslconfig)
+## 全局资源配置
 
-利用内核配置文件给 WSL 划定物理边界，防止其无限制占用 Windows 内存，并打通系统间的网络墙。
+`.wslconfig` 位于 Windows 的 `%UserProfile%\.wslconfig`，对所有 WSL 2 发行版生效。以下只是 32 GB 内存、8 核处理器宿主机的示例，不应原样套用到所有电脑：
 
-```mermaid
-graph LR
-    subgraph Windows [Windows 11 宿主机]
-        WinNet[物理网卡 / VPN]
-        RAM[物理总内存]
-    end
-    subgraph WSL [WSL 2 内核限制]
-        WSLNet[镜像网络: localhost 直接穿透]
-        WSLRAM[硬限制: memory=16GB]
-    end
-    WinNet <==>|networkingMode=mirrored| WSLNet
-    RAM -->|按需分配但不可逾越上限| WSLRAM
-
-```
-
-1. **创建配置文件**：在 Windows 地址栏输入 `%UserProfile%`，新建 `.wslconfig` 文件。
-2. **写入约束参数**：
 ```ini
 [wsl2]
 memory=16GB
-processors=4
+processors=6
 swap=8GB
-
-# 镜像一般不开
-# networkingMode=mirrored
 dnsTunneling=true
 firewall=true
 autoProxy=true
 
 [experimental]
-autoMemoryReclaim=gradual
+autoMemoryReclaim=dropCache
 sparseVhd=true
-
 ```
 
+- `memory` 通常不要超过宿主机可用内存的约一半到三分之二。
+- `processors` 应为 Windows 和 WSL 都保留计算资源。
+- `sparseVhd=true` 只会让新创建的 VHD 自动使用稀疏模式，不会自动压缩既有虚拟磁盘。
+- 不遇到网络兼容问题时，保留默认 NAT 模式；是否启用 mirrored 模式见[网络与镜像](./网络与镜像.md)。
 
-3. **应用配置**：在 PowerShell 执行 `wsl --shutdown`。
+修改后在 PowerShell 中重启 WSL：
 
----
-
-### 四、 内部环境基建与换源加速
-
-进入 Ubuntu 终端，完成开发底层环境的拼图。
-
-```mermaid
-graph TD
-    A[Ubuntu 内部环境调优] --> B{基础设施换源}
-    B --> C[APT 系统包管理器]
-    C -->|sed 替换| D(清华大学镜像源 TUNA)
-    B --> E[NPM / PIP 开发包管理器]
-    E -->|config set| F(国内淘宝/阿里云镜像)
-    A --> G{团队协作规范}
-    G -->|core.autocrlf input| H(强制锁死 Linux LF 换行符)
-
+```powershell
+wsl --shutdown
+wsl --status
 ```
 
-**执行核心脚本**：
+在 Ubuntu 中观察实际资源：
 
 ```bash
-# 1. APT 换源加速
-sudo sed -i 's//mirrors.tuna.tsinghua.edu.cn/g' /etc/apt/sources.list.d/ubuntu.sources
-sudo apt update
-
-# 2. 统一换行符
-git config --global core.autocrlf input
-
-# 3. 开发语言源加速
-npm config set registry https://registry.npmmirror.com
-pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
-
+nproc
+free -h
+df -h /
 ```
 
----
+## 网络配置原则
 
-### 五、 IDE 桥接与跨系统 Git 鉴权
+先确认问题位于 Windows、WSL、DNS、代理还是具体包管理器，不要直接换源。基础检查见[网络与镜像](./网络与镜像.md)。
 
-在此阶段，我们将完成 Windows UI 与 Linux 底层的无缝缝合。
+在 Windows 侧更新和重启 WSL：
 
-```mermaid
-sequenceDiagram
-    participant Dev as 开发者
-    participant WSL as Ubuntu (代码执行区)
-    participant Win as Windows (宿主凭证区)
-    participant Remote as GitHub / Git 仓库
-    
-    Dev->>WSL: 执行 `code .` 打开项目
-    WSL->>Win: 唤起 VS Code 原生 UI 界面
-    Note over Dev, Win: 此时 UI 在 Windows，插件和编译跑在 Linux
-    
-    Dev->>WSL: 执行 `git push`
-    WSL->>Win: 穿透请求 Git Credential Manager
-    Win->>Win: Windows 侧验证 SSH/Token/指纹
-    Win-->>WSL: 授权通过
-    WSL->>Remote: 安全推送代码
-
+```powershell
+wsl --update
+wsl --shutdown
 ```
 
-1. **配置跨系统凭证**：让 WSL 借用 Windows 上的 Git 凭证管理器实现免密 Push（请根据 Windows 上 Git 的实际安装路径调整）：
+在 Ubuntu 中检查路由、DNS 和 HTTPS：
+
 ```bash
-git config --global credential.helper "/mnt/c/Program\ Files/Git/mingw64/bin/git-credential-manager.exe"
-
+ip route
+getent hosts github.com
+curl -I https://github.com
 ```
 
+只有默认 NAT 在 VPN、代理或 localhost 场景中确实无法满足需要时，才评估 `networkingMode=mirrored`。修改网络模式后必须重新验证 DNS、代理、防火墙和项目端口。
 
-2. **VS Code 桥接**：在 Windows 安装 VS Code 及其官方 WSL 扩展。在 Ubuntu 终端输入 `code .` 即可在 Windows 端无缝写代码。
-3. **Docker 整合**：打开 Windows 端 Docker Desktop 的 `Settings`：
-* 将 `Resources -> Disk image location` 迁移至 `Z:\DockerData`。
-* 在 `Resources -> WSL Integration` 中勾选开启 Ubuntu 支持。
+## 发行版安全迁移
 
+以下流程将 `Ubuntu` 迁移到开发盘，并保留新名称 `Ubuntu-Migrated`。名称变化可以避免在验证成功前删除原发行版；代价是需要更新 Docker Desktop、Windows Terminal 和脚本中的发行版名称。
 
-参考：
-https://blog.csdn.net/m0_51290571/article/details/144635357 
-https://blog.csdn.net/qq_22255295/article/details/120884736
+### 迁移前提
+
+1. 停止正在写入文件的编辑器、数据库和容器。
+2. 确认目标盘空间可以同时容纳导出归档和新发行版。
+3. 将关键代码推送到远端，并按[备份与恢复](./备份与恢复.md)单独备份数据库和凭证。
+4. 迁移期间不要继续修改旧发行版，避免新旧环境数据分叉。
+
+### 导出并校验
+
+在管理员 PowerShell 中设置本次迁移变量：
+
+```powershell
+$SourceDistro = 'Ubuntu'
+$TargetDistro = 'Ubuntu-Migrated'
+$BackupDir = 'Z:\WSL-Backup'
+$TargetDir = 'Z:\WSL\Ubuntu-Migrated'
+$Archive = Join-Path $BackupDir 'Ubuntu-before-migration.tar'
+```
+
+确认名称、停止 WSL、创建目录并导出：
+
+```powershell
+wsl -l -v
+wsl --shutdown
+New-Item -ItemType Directory -Force -Path $BackupDir
+New-Item -ItemType Directory -Force -Path $TargetDir
+wsl --export $SourceDistro $Archive
+Get-Item $Archive
+```
+
+使用 Windows 自带的 `tar` 完整读取归档目录，并记录哈希。该检查不能证明每个文件都正确，但能排除空文件和明显损坏的归档：
+
+```powershell
+tar -tf $Archive > $null
+if ($LASTEXITCODE -ne 0) { throw 'WSL export archive is unreadable' }
+tar -tf $Archive | Select-Object -First 20
+Get-FileHash $Archive -Algorithm SHA256
+```
+
+归档为空、无法读取或磁盘空间异常时立即停止，不执行导入或注销。
+
+### 以新名称导入
+
+```powershell
+wsl --import $TargetDistro $TargetDir $Archive --version 2
+wsl -l -v
+wsl -d $TargetDistro -u root -- id
+```
+
+导入的发行版通常默认使用 `root`。先找出原用户名：
+
+```powershell
+wsl -d $TargetDistro -u root -- ls -1 /home
+```
+
+将示例值替换为上一步看到的用户名并确认账号存在：
+
+```powershell
+$LinuxUser = 'your-linux-username'
+wsl -d $TargetDistro -u root -- id $LinuxUser
+```
+
+然后以 `root` 进入新发行版并编辑 `/etc/wsl.conf`：
+
+```powershell
+wsl -d $TargetDistro -u root
+```
+
+```bash
+nano /etc/wsl.conf
+```
+
+保留文件中已有的其他设置，并确保它包含以下内容；将示例用户名替换为 `$LinuxUser` 对应的值：
+
+```ini
+[user]
+default=your-linux-username
+```
+
+退出发行版后，在 PowerShell 中重新启动并验证默认用户：
+
+```powershell
+wsl --terminate $TargetDistro
+wsl -d $TargetDistro -- whoami
+wsl -d $TargetDistro -- bash -lc 'ls -la ~/projects && df -h /'
+```
+
+### 验收并切换默认发行版
+
+在新发行版中至少完成以下验收：
+
+```powershell
+wsl -d $TargetDistro -- bash -lc 'git --version && git config --global --list --show-origin'
+wsl -d $TargetDistro -- bash -lc 'getent hosts github.com'
+```
+
+`git status` 必须在一个实际项目目录中运行；上面的命令只是入口示例，不能替代项目构建和测试。继续完成：
+
+1. 打开一个常用项目，检查未提交文件和 Git remote。
+2. 运行该项目的依赖安装、测试或最小启动命令。
+3. 执行 `code .`，确认 VS Code WSL 扩展连接到新发行版。
+4. 在 Docker Desktop 的 `Settings -> Resources -> WSL Integration` 中启用 `Ubuntu-Migrated`，再运行 `docker version`。
+5. 更新 Windows Terminal 配置及所有写死 `Ubuntu` 名称的脚本。
+
+全部通过后才切换默认发行版：
+
+```powershell
+wsl --set-default $TargetDistro
+wsl --shutdown
+wsl --status
+```
+
+Git 认证也要按 remote 协议验证：SSH 使用 `ssh -T git@github.com`；HTTPS 可以使用 Git Credential Manager。GCM 仅适用于 HTTP(S) remote，不会管理 SSH 密钥，详见 [Git 配置与恢复](./git.md)。
+
+### 最后清理旧发行版
+
+先保留旧发行版和导出归档，至少完成一次完整工作验收。只有同时满足以下条件才考虑清理：
+
+- 新发行版能以普通用户启动，并已设为默认发行版。
+- 常用项目的源码、未提交修改、构建和测试均正常。
+- Git、VS Code、Docker 和网络已在新发行版验证。
+- 导出归档已复制到与目标安装目录不同的位置。
+- 已理解下一条命令会永久删除旧发行版中的全部数据、设置和软件。
+
+满足条件后，在管理员 PowerShell 中再次核对名称：
+
+```powershell
+wsl -l -v
+wsl --unregister Ubuntu
+```
+
+`wsl --unregister` 是永久删除操作，不是“移动”的普通步骤。不要在归档和新发行版尚未验收时执行。
+
+### 回滚
+
+清理旧发行版之前，回滚只需切回旧环境：
+
+```powershell
+wsl --set-default Ubuntu
+wsl -d Ubuntu
+```
+
+如果旧发行版已经删除，只能从仍然保留的归档重新导入。使用新的名称和空目录，不要覆盖现有发行版：
+
+```powershell
+wsl --import Ubuntu-Recovered Z:\WSL\Ubuntu-Recovered Z:\WSL-Backup\Ubuntu-before-migration.tar --version 2
+wsl -d Ubuntu-Recovered -u root -- ls -la /home
+```
+
+恢复后仍需重新设置默认用户，并重复项目、Git、网络和 Docker 验收。
+
+## 工具集成
+
+- 运行时：使用 [mise](./mise.md)，不要在 Windows 和 WSL 同时维护同一套项目运行时。
+- Git：在 [Git 配置与恢复](./git.md)中选择 SSH 或 HTTPS + GCM。
+- Docker：在 [Docker 本地环境](./docker.md)中配置 WSL Integration 和数据位置。
+- 编辑器：按 [VS Code 配置](./vscode.md)从 WSL 目录执行 `code .`。
+- 提示符：基础环境稳定后再按 [Starship 终端配置](./starship.md)配置显示。
+
+## 最终验收
+
+在 PowerShell 中：
+
+```powershell
+wsl --version
+wsl --status
+wsl -l -v
+```
+
+在默认 Ubuntu 发行版中：
+
+```bash
+whoami
+pwd
+df -h /
+free -h
+git --version
+curl -I https://github.com
+```
+
+完成整套环境后再追加检查：
+
+```bash
+mise --version
+docker version
+code --version
+```
+
+任何删除、迁移或网络模式调整都应记录执行日期、环境版本、验证结果和回滚材料位置。
