@@ -38,7 +38,7 @@
 - README 不再将 `wsl.md` 标记为不可维护的“原件”。
 - README 增加归档说明，并保持当前文档目录和使用顺序。
 - 对 WSL、Docker 和 mise 增加适用范围与“最后文档复核”日期；该日期只代表内容审阅，不代表在真实 Windows 设备完成运行验证。
-- 技术结论优先引用 Microsoft、Docker、Git、VS Code、mise 和 Starship 官方文档；文档组织参考 Diataxis 和成熟开源项目的内容指南。
+- 技术结论优先引用 Microsoft、Docker、Git、VS Code、mise 和 Starship 官方文档；文档组织参考 Diataxis、Google Markdown Style Guide 和成熟开源项目的内容指南。
 
 ## 自动检查
 
