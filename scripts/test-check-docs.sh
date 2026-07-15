@@ -48,3 +48,47 @@ expect_dead_link \
 expect_dead_link \
   'missing relative link' \
   '[missing](./file-that-does-not-exist.md)'
+
+set +e
+output="$(./scripts/check-docs.sh ./file-that-does-not-exist.md 2>&1)"
+status=$?
+set -e
+
+if ((status == 0)); then
+  printf 'missing input: expected documentation check to fail\n' >&2
+  exit 1
+fi
+
+if ! grep -q 'not a readable Markdown file' <<<"$output"; then
+  printf 'missing input: expected readable-file error, got:\n%s\n' \
+    "$output" >&2
+  exit 1
+fi
+
+fixture="$(mktemp --suffix=.md)"
+retry_state="$(mktemp)"
+printf '%s\n' '[eventually alive](https://example.invalid/transient)' > "$fixture"
+
+set +e
+output="$(
+  PATH="$repo_root/scripts/test-fixtures:$PATH" \
+    WIKI_TEST_CURL_STATE="$retry_state" \
+    ./scripts/check-docs.sh "$fixture" 2>&1
+)"
+status=$?
+set -e
+
+attempts="$(<"$retry_state")"
+rm -f "$fixture" "$retry_state"
+
+if ((status != 0)); then
+  printf 'transient external failure: expected retry to recover, got:\n%s\n' \
+    "$output" >&2
+  exit 1
+fi
+
+if [[ "$attempts" != '3' ]]; then
+  printf 'transient external failure: expected 3 requests, got %s\n' \
+    "$attempts" >&2
+  exit 1
+fi

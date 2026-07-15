@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+: "${WIKI_TEST_CURL_STATE:?missing retry state file}"
+
+attempt=0
+if [[ -s "$WIKI_TEST_CURL_STATE" ]]; then
+  read -r attempt < "$WIKI_TEST_CURL_STATE"
+fi
+
+((attempt += 1))
+printf '%s\n' "$attempt" > "$WIKI_TEST_CURL_STATE"
+
+if ((attempt < 3)); then
+  printf 'curl: (35) Recv failure: Connection reset by peer\n' >&2
+  exit 35
+fi

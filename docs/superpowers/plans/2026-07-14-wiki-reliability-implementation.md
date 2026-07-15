@@ -379,13 +379,13 @@ git commit -m "ci: validate wiki documentation"
 
 - Verify: all maintained Markdown and workflow files
 
-- [ ] **Step 1: 运行统一检查**
+- [x] **Step 1: 运行统一检查**
 
 Run: `./scripts/check-docs.sh`
 
 Expected: PASS，Markdown 和链接检查均为 0 错误。
 
-- [ ] **Step 2: 验证归档完整性和活动页覆盖**
+- [x] **Step 2: 验证归档完整性和活动页覆盖**
 
 Run: `git show 1eb31bc:wsl.md | cmp - archive/wsl-legacy.md`
 
@@ -395,13 +395,13 @@ Run: `for file in README.md windows.md wsl.md 网络与镜像.md git.md mise.md 
 
 Expected: PASS，所有活动页面存在且非空。
 
-- [ ] **Step 3: 验证高风险内容约束**
+- [x] **Step 3: 验证高风险内容约束**
 
 Run: `! rg -n "sed -i 's//" --glob '*.md' --glob '!archive/**' --glob '!docs/superpowers/**'`
 
 Expected: PASS，无失效命令。
 
-Run: `awk '/tar -tf \$Archive > \$null/ && !t { t=NR } /wsl --import \$TargetDistro/ && !i { i=NR } /wsl --set-default \$TargetDistro/ && !d { d=NR } /^wsl --unregister Ubuntu$/ { u=NR } END { exit !(t < i && i < d && d < u) }' wsl.md`
+Run: `awk '/tar -tf \$Archive > \$null/ && !t { t=NR } /wsl --import \$TargetDistro/ && !i { i=NR } /wsl --set-default \$TargetDistro/ && !d { d=NR } /^wsl --unregister \$SourceDistro$/ { u=NR } END { exit !(t < i && i < d && d < u) }' wsl.md`
 
 Expected: PASS，删除动作前能看到归档和新发行版验收步骤。
 
@@ -409,7 +409,7 @@ Run: `rg -n 'GCM 仅适用于 HTTP\(S\)' git.md wsl.md`
 
 Expected: 两个页面均匹配。
 
-- [ ] **Step 4: 检查提交和工作区**
+- [x] **Step 4: 检查提交和工作区**
 
 Run: `git log --oneline --decorate -10 && git status --short`
 

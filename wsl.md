@@ -157,7 +157,8 @@ curl -I https://github.com
 1. 停止正在写入文件的编辑器、数据库和容器。
 2. 确认目标盘空间可以同时容纳导出归档和新发行版。
 3. 将关键代码推送到远端，并按[备份与恢复](./备份与恢复.md)单独备份数据库和凭证。
-4. 迁移期间不要继续修改旧发行版，避免新旧环境数据分叉。
+4. 准备另一物理设备或远程加密存储，用于保存与目标 Dev Drive 不同故障域的恢复归档。
+5. 迁移期间不要继续修改旧发行版，避免新旧环境数据分叉。
 
 ### 导出并校验
 
@@ -166,17 +167,21 @@ curl -I https://github.com
 ```powershell
 $SourceDistro = 'Ubuntu'
 $TargetDistro = 'Ubuntu-Migrated'
-$BackupDir = 'Z:\WSL-Backup'
+$StagingDir = 'Z:\WSL-Staging'
 $TargetDir = 'Z:\WSL\Ubuntu-Migrated'
-$Archive = Join-Path $BackupDir 'Ubuntu-before-migration.tar'
+$RecoveryDir = 'E:\Encrypted-Backups\WSL'
+$Archive = Join-Path $StagingDir 'Ubuntu-before-migration.tar'
+$RecoveryArchive = Join-Path $RecoveryDir 'Ubuntu-before-migration.tar'
 ```
+
+`$RecoveryDir` 必须替换为另一物理设备或远程加密存储上的实际路径。只有另建目录、但仍放在 `Z:`，不能防止 Dev Drive 故障。
 
 确认名称、停止 WSL、创建目录并导出：
 
 ```powershell
 wsl -l -v
 wsl --shutdown
-New-Item -ItemType Directory -Force -Path $BackupDir
+New-Item -ItemType Directory -Force -Path $StagingDir
 New-Item -ItemType Directory -Force -Path $TargetDir
 wsl --export $SourceDistro $Archive
 Get-Item $Archive
@@ -188,10 +193,14 @@ Get-Item $Archive
 tar -tf $Archive > $null
 if ($LASTEXITCODE -ne 0) { throw 'WSL export archive is unreadable' }
 tar -tf $Archive | Select-Object -First 20
-Get-FileHash $Archive -Algorithm SHA256
+$ArchiveHash = (Get-FileHash $Archive -Algorithm SHA256).Hash
+New-Item -ItemType Directory -Force -Path $RecoveryDir
+Copy-Item -LiteralPath $Archive -Destination $RecoveryArchive
+$RecoveryHash = (Get-FileHash $RecoveryArchive -Algorithm SHA256).Hash
+if ($ArchiveHash -ne $RecoveryHash) { throw 'Recovery copy hash mismatch' }
 ```
 
-归档为空、无法读取或磁盘空间异常时立即停止，不执行导入或注销。
+归档为空、无法读取、哈希不一致或独立恢复副本不可用时立即停止，不执行导入或注销。
 
 ### 以新名称导入
 
@@ -273,31 +282,37 @@ Git 认证也要按 remote 协议验证：SSH 使用 `ssh -T git@github.com`；H
 - 新发行版能以普通用户启动，并已设为默认发行版。
 - 常用项目的源码、未提交修改、构建和测试均正常。
 - Git、VS Code、Docker 和网络已在新发行版验证。
-- 导出归档已复制到与目标安装目录不同的位置。
+- 导出归档已复制到另一物理设备或远程加密存储，并通过 SHA-256 比对。
 - 已理解下一条命令会永久删除旧发行版中的全部数据、设置和软件。
 
-满足条件后，在管理员 PowerShell 中再次核对名称：
+满足条件后，在定义过 `$SourceDistro` 和 `$TargetDistro` 的管理员 PowerShell 会话中再次核对名称。若已经关闭原会话，先按“导出并校验”一节重新把两个变量设置为实际名称。
 
 ```powershell
 wsl -l -v
-wsl --unregister Ubuntu
+Write-Host "Source to delete permanently: $SourceDistro"
+Write-Host "Target to keep: $TargetDistro"
+$Confirmation = Read-Host 'Type the exact source distribution name to confirm'
+if ($Confirmation -cne $SourceDistro) { throw 'Distribution name did not match' }
+wsl --unregister $SourceDistro
 ```
 
-`wsl --unregister` 是永久删除操作，不是“移动”的普通步骤。不要在归档和新发行版尚未验收时执行。
+`wsl --unregister` 是永久删除操作，不是“移动”的普通步骤。不要脱离变量定义单独复制这条命令，也不要在归档和新发行版尚未验收时执行。
 
 ### 回滚
 
 清理旧发行版之前，回滚只需切回旧环境：
 
 ```powershell
-wsl --set-default Ubuntu
-wsl -d Ubuntu
+wsl --set-default $SourceDistro
+wsl -d $SourceDistro
 ```
 
 如果旧发行版已经删除，只能从仍然保留的归档重新导入。使用新的名称和空目录，不要覆盖现有发行版：
 
 ```powershell
-wsl --import Ubuntu-Recovered Z:\WSL\Ubuntu-Recovered Z:\WSL-Backup\Ubuntu-before-migration.tar --version 2
+$RecoveryArchive = 'E:\Encrypted-Backups\WSL\Ubuntu-before-migration.tar'
+if (!(Test-Path -LiteralPath $RecoveryArchive)) { throw 'Recovery archive not found' }
+wsl --import Ubuntu-Recovered Z:\WSL\Ubuntu-Recovered $RecoveryArchive --version 2
 wsl -d Ubuntu-Recovered -u root -- ls -la /home
 ```
 

@@ -127,10 +127,13 @@ fsutil devdrv query Z:
 
 ```text
 Z:\WSL\                 WSL 导入目标
-Z:\WSL-Backup\          WSL 导出归档
+Z:\WSL-Staging\          迁移期间的临时导出文件
 Z:\Docker\              Docker Desktop 数据
 Z:\Projects-Windows\     只供 Windows 工具链使用的项目
+E:\Encrypted-Backups\    另一物理设备上的加密恢复副本示例
 ```
+
+`Z:\WSL-Staging` 与 `Z:\WSL` 位于同一卷，不能互为可靠备份。迁移归档必须再复制到另一物理设备或远程加密存储，并校验哈希后才允许删除旧发行版。
 
 WSL 虚拟磁盘可以放在 Dev Drive，但 Linux 项目仍位于发行版内的 `~/projects`。不要因为物理文件位于 `Z:`，就改在 `/mnt/z` 中安装 Linux 项目依赖。
 

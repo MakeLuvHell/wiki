@@ -56,10 +56,20 @@ grep -nE 'mise activate bash|starship init bash' ~/.bashrc
 
 ## 初始配置
 
-配置文件位于 `~/.config/starship.toml`。创建目录并选择一个预设：
+配置文件位于 `~/.config/starship.toml`。任何 preset 都会覆盖目标文件，因此先创建目录并条件备份已有配置：
 
 ```bash
 mkdir -p ~/.config
+if [[ -f ~/.config/starship.toml ]]; then
+  backup_file="$HOME/.config/starship.toml.backup-$(date +%Y%m%d-%H%M%S)"
+  cp --archive ~/.config/starship.toml "$backup_file"
+  printf 'backup: %s\n' "$backup_file"
+fi
+```
+
+使用 Nerd Font 时生成对应预设：
+
+```bash
 starship preset nerd-font-symbols -o ~/.config/starship.toml
 ```
 
@@ -69,11 +79,26 @@ starship preset nerd-font-symbols -o ~/.config/starship.toml
 starship preset plain-text -o ~/.config/starship.toml
 ```
 
-`starship preset ... -o` 会覆盖目标文件。已经定制过配置时先备份：
+需要回滚时，选择最近的备份并恢复：
 
 ```bash
-cp --archive ~/.config/starship.toml ~/.config/starship.toml.backup
+(
+  shopt -s nullglob
+  backup_files=(~/.config/starship.toml.backup-*)
+  if ((${#backup_files[@]} == 0)); then
+    printf 'no Starship backup found\n' >&2
+    exit 1
+  fi
+
+  backup_file="${backup_files[${#backup_files[@]} - 1]}"
+  printf 'restore from: %s\n' "$backup_file"
+  read -r -p 'Type restore to replace the current config: ' confirmation
+  [[ "$confirmation" == 'restore' ]] || exit 1
+  cp --archive "$backup_file" ~/.config/starship.toml
+)
 ```
+
+备份名使用可按字典序排序的时间戳，数组末项即最新备份。命令会在覆盖前显示路径；没有备份或未输入 `restore` 时不会执行复制。
 
 配置稳定后可按[备份与恢复](./备份与恢复.md)纳入受控 dotfiles，但不要在 Starship 配置中显示或保存敏感环境变量。
 

@@ -33,23 +33,28 @@ check_local_links() {
 check_external_url() {
   local url="$1"
   local output=''
+  local attempt=1
 
-  if output="$(curl \
-    --fail \
-    --location \
-    --silent \
-    --show-error \
-    --output /dev/null \
-    --write-out 'HTTP %{http_code}' \
-    --retry 2 \
-    --retry-all-errors \
-    --retry-delay 1 \
-    --connect-timeout 15 \
-    --max-time 45 \
-    --user-agent 'wiki-doc-check/1.0' \
-    "$url" 2>&1)"; then
-    return 0
-  fi
+  while ((attempt <= 3)); do
+    if output="$(curl \
+      --fail \
+      --location \
+      --silent \
+      --show-error \
+      --output /dev/null \
+      --write-out 'HTTP %{http_code}' \
+      --connect-timeout 15 \
+      --max-time 45 \
+      --user-agent 'wiki-doc-check/1.0' \
+      "$url" 2>&1)"; then
+      return 0
+    fi
+
+    if ((attempt < 3)); then
+      sleep "$attempt"
+    fi
+    ((attempt += 1))
+  done
 
   printf 'ERROR: dead links found\n  [x] %s\n  %s\n' "$url" "$output" >&2
   return 1
@@ -70,6 +75,13 @@ list_markdown_files() {
 
 mapfile -d '' -t markdown_files < <(list_markdown_files "$@")
 
+for file in "${markdown_files[@]}"; do
+  if [[ ! -f "$file" ]] || [[ ! -r "$file" ]]; then
+    printf 'not a readable Markdown file: %s\n' "$file" >&2
+    exit 2
+  fi
+done
+
 link_status=0
 for file in "${markdown_files[@]}"; do
   if ! check_local_links "$file"; then
@@ -77,9 +89,18 @@ for file in "${markdown_files[@]}"; do
   fi
 done
 
-mapfile -t external_urls < <(
-  node ./scripts/extract-external-links.mjs "${markdown_files[@]}"
-)
+external_output=''
+if ! external_output="$(
+  node ./scripts/extract-external-links.mjs "${markdown_files[@]}" 2>&1
+)"; then
+  printf '%s\n' "$external_output" >&2
+  exit 1
+fi
+
+external_urls=()
+if [[ -n "$external_output" ]]; then
+  mapfile -t external_urls <<<"$external_output"
+fi
 
 for url in "${external_urls[@]}"; do
   if ! check_external_url "$url"; then
