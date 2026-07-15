@@ -107,7 +107,7 @@
 ./scripts/check-docs.sh
 ```
 
-检查包括活动 Markdown 的结构、格式和链接。`archive/` 被明确排除。提交前还应运行：
+检查包括活动 Markdown 的结构、格式和链接。历史归档 `archive/`、依赖 `node_modules/` 和本地隔离工作区 `.worktrees/` 被明确排除。提交前还应运行：
 
 ```bash
 git diff --check

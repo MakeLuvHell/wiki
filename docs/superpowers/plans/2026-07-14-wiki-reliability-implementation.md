@@ -338,14 +338,14 @@ Expected: FAIL，并列出仍需修正的标题、列表或代码块格式。
 
 - [x] **Step 2: 添加格式和链接检查配置**
 
-`.gitattributes` 统一文本配置为 LF。Markdown lint 关闭 `MD013` 行宽规则，保留其他默认规则。Markdown 解析器检查相对链接并忽略外部 URL；外部 URL 去重后交给带重试的 `curl`。
+`.gitattributes` 统一文本配置为 LF。Markdown lint 关闭 `MD013` 行宽规则，保留其他默认规则。检查排除 `archive/`、`node_modules/` 和本地 `.worktrees/`。Markdown 解析器检查相对链接并忽略外部 URL；外部 URL 去重后交给带重试的 `curl`。
 
 - [x] **Step 3: 创建统一检查脚本**
 
 `scripts/check-docs.sh` 使用 `set -euo pipefail`，先运行 Markdown lint，再用 `markdown-link-check` 检查活动文档的相对链接。由于该工具在报告死链时仍可能返回 0，脚本必须解析 `ERROR: <n> dead links` 摘要。外部 URL 由 `markdown-it` 从 Markdown token 中提取、去重，并使用带超时和重试的 `curl` 检查。
 
 ```bash
-./node_modules/.bin/markdownlint-cli2 '**/*.md' '#archive/**' '#node_modules/**'
+./node_modules/.bin/markdownlint-cli2 '**/*.md' '#archive/**' '#node_modules/**' '#.worktrees/**'
 ./scripts/check-docs.sh
 ```
 

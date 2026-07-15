@@ -14,7 +14,8 @@ fi
 ./node_modules/.bin/markdownlint-cli2 \
   '**/*.md' \
   '#archive/**' \
-  '#node_modules/**'
+  '#node_modules/**' \
+  '#.worktrees/**'
 
 check_local_links() {
   local file="$1"
@@ -68,6 +69,7 @@ list_markdown_files() {
 
   find . -type f -name '*.md' \
     -not -path './.git/*' \
+    -not -path './.worktrees/*' \
     -not -path './archive/*' \
     -not -path './node_modules/*' \
     -print0 | sort -z
