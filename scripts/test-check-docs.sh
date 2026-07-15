@@ -46,6 +46,10 @@ expect_dead_link \
   '<https://example.invalid/autolink>'
 
 expect_dead_link \
+  'external image' \
+  '![dead image](https://example.invalid/image.png)'
+
+expect_dead_link \
   'missing relative link' \
   '[missing](./file-that-does-not-exist.md)'
 
@@ -90,5 +94,16 @@ fi
 if [[ "$attempts" != '3' ]]; then
   printf 'transient external failure: expected 3 requests, got %s\n' \
     "$attempts" >&2
+  exit 1
+fi
+
+fixture_trigger_count="$(awk '
+  $0 == "      - \"scripts/test-fixtures/**\"" { count += 1 }
+  END { print count + 0 }
+' .github/workflows/docs.yml)"
+
+if [[ "$fixture_trigger_count" != '2' ]]; then
+  printf 'workflow: expected test fixtures in both path filters, got %s\n' \
+    "$fixture_trigger_count" >&2
   exit 1
 fi

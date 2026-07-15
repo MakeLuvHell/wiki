@@ -6,11 +6,15 @@ const links = new Set();
 
 function collectLinks(tokens) {
   for (const token of tokens) {
-    if (token.type === "link_open") {
-      const href = token.attrGet("href");
-      if (href && /^https?:\/\//i.test(href)) {
-        links.add(href);
-      }
+    const url =
+      token.type === "link_open"
+        ? token.attrGet("href")
+        : token.type === "image"
+          ? token.attrGet("src")
+          : null;
+
+    if (url && /^https?:\/\//i.test(url)) {
+      links.add(url);
     }
 
     if (token.children) {
