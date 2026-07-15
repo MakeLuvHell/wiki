@@ -5,7 +5,14 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
-worktree_fixture_dir="$(mktemp -d .worktrees/docs-check-fixture.XXXXXX)"
+worktree_root='.worktrees'
+worktree_root_created=0
+if [[ ! -d "$worktree_root" ]]; then
+  mkdir "$worktree_root"
+  worktree_root_created=1
+fi
+
+worktree_fixture_dir="$(mktemp -d "$worktree_root/docs-check-fixture.XXXXXX")"
 worktree_fixture="$worktree_fixture_dir/ignored.md"
 valid_fixture="$(mktemp --suffix=.md)"
 printf '%s\n' 'not a valid maintained page' > "$worktree_fixture"
@@ -18,6 +25,9 @@ set -e
 
 rm -f "$worktree_fixture" "$valid_fixture"
 rmdir "$worktree_fixture_dir"
+if ((worktree_root_created)); then
+  rmdir "$worktree_root"
+fi
 
 if ((status != 0)); then
   printf 'nested worktree: expected documentation check to ignore .worktrees/\n' >&2
